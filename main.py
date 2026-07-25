@@ -1,29 +1,42 @@
+import json
+import os
+import time
 import uuid
 from datetime import datetime
-import json
-from flask import Flask, request, abort, render_template
-import time
+from threading import Lock
+
+from flask import Flask, jsonify, render_template, request
 
 app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 64 * 1024
+
+MAX_MESSAGES = 10000
+
+db_file = os.environ.get("CHAT_DB_FILE", "./data/db.json")
+db_lock = Lock()
+
+
+def loadMessages():
+    if not os.path.exists(db_file):
+        return []
+    with open(db_file, "rb") as json_db:
+        return json.load(json_db)["messages"]
+
+
+db = loadMessages()
+
+
+def saveMessages():
+    os.makedirs(os.path.dirname(db_file) or ".", exist_ok=True)
+    tmp_file = db_file + ".tmp"
+    with open(tmp_file, "w") as json_db:
+        json.dump({"messages": db}, json_db)
+    os.replace(tmp_file, db_file)
 
 
 @app.route("/")
 def index_page():
     return "Hello, welcome to Skillbox Chat v1"
-
-
-db_file = "./data/db.json"
-json_db = open(db_file, "rb")
-data = json.load(json_db)
-db = data["messages"]
-
-
-def saveMessages():
-    data = {
-        "messages": db
-    }
-    json_db = open(db_file, "w")
-    json.dump(data, json_db)
 
 
 @app.route("/form")
@@ -34,19 +47,22 @@ def form():
 # POST - как правило означает изменение данных
 # GET - запрос, который ничего не меняет
 
-@app.route("/sendMessage")
+@app.route("/sendMessage", methods=["POST"])
 def send_message():
-    name = request.args["name"]
-    text = request.args["text"]
+    name = request.form.get("name")
+    text = request.form.get("text")
+
+    if name is None or text is None:
+        return jsonify({"error": "name and text are required"}), 400
 
     name_len = len(name)  # длина имени
     text_len = len(text)  # длина текста
 
     if name_len > 100 or name_len < 3:
-        return "ERROR"  # Невалидный запрос
+        return jsonify({"error": "invalid name length"}), 400
 
     if text_len < 1 or text_len > 3000:
-        return "ERROR"
+        return jsonify({"error": "invalid text length"}), 400
 
     message = {
         "id": str(uuid.uuid4()),
@@ -54,10 +70,13 @@ def send_message():
         "text": text,
         "time": time.time()  # таймстемп
     }
-    db.append(message)  # Добавляем новое сообщение в список
-    saveMessages()
 
-    return "OK"
+    with db_lock:
+        db.append(message)  # Добавляем новое сообщение в список
+        del db[:-MAX_MESSAGES]
+        saveMessages()
+
+    return jsonify({"status": "ok"})
 
 
 # Распечатать все сообщения
@@ -73,21 +92,27 @@ def print_messages(messages):
         print()
 
 
-# print_messages(db)
-
 # http://127.0.0.1:5000/messages?after_timestamp=19191
 # Собирать все сообщения, после опредленного времени
 @app.route("/messages")
 def get_messages():
-    after_timestamp = float(request.args["after_timestamp"])
-    result = []  # Все сообщения, отправленные после after_timestamp
-    for message in db:
-        if message["time"] > after_timestamp:
-            result.append(message)
+    try:
+        after_timestamp = float(request.args.get("after_timestamp", 0))
+    except ValueError:
+        return jsonify({"error": "after_timestamp must be a number"}), 400
 
-    return {"messages": result}
+    with db_lock:
+        # Все сообщения, отправленные после after_timestamp
+        result = [message for message in db if message["time"] > after_timestamp]
+
+    return jsonify({"messages": result})
 
 
 # https://docs.python.org/3/
 
-app.run(host="0.0.0.0", port=80)
+if __name__ == "__main__":
+    app.run(
+        host=os.environ.get("CHAT_HOST", "127.0.0.1"),
+        port=int(os.environ.get("CHAT_PORT", "5000")),
+        debug=False,
+    )
