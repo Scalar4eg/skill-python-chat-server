@@ -1,8 +1,9 @@
 import uuid
 from datetime import datetime
-import json
-from flask import Flask, request, abort, render_template
+from flask import Flask, request, render_template
 import time
+
+from utils import read_json, write_json, is_valid_length
 
 app = Flask(__name__)
 
@@ -13,17 +14,11 @@ def index_page():
 
 
 db_file = "./data/db.json"
-json_db = open(db_file, "rb")
-data = json.load(json_db)
-db = data["messages"]
+db = read_json(db_file)["messages"]
 
 
 def saveMessages():
-    data = {
-        "messages": db
-    }
-    json_db = open(db_file, "w")
-    json.dump(data, json_db)
+    write_json(db_file, {"messages": db})
 
 
 @app.route("/form")
@@ -39,13 +34,10 @@ def send_message():
     name = request.args["name"]
     text = request.args["text"]
 
-    name_len = len(name)  # длина имени
-    text_len = len(text)  # длина текста
-
-    if name_len > 100 or name_len < 3:
+    if not is_valid_length(name, 3, 100):
         return "ERROR"  # Невалидный запрос
 
-    if text_len < 1 or text_len > 3000:
+    if not is_valid_length(text, 1, 3000):
         return "ERROR"
 
     message = {
