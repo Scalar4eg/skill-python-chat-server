@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime
 from threading import Lock
 
-from flask import Flask, request, render_template, jsonify
+from flask import Flask, jsonify, render_template, request
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 64 * 1024
@@ -113,6 +113,6 @@ def get_messages():
 if __name__ == "__main__":
     app.run(
         host=os.environ.get("CHAT_HOST", "127.0.0.1"),
-        port=int(os.environ.get("CHAT_PORT", 5000)),
+        port=int(os.environ.get("CHAT_PORT", "5000")),
         debug=False,
     )
