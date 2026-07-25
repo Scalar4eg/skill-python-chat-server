@@ -13,10 +13,23 @@
 
     <!-- Код взаимодействия с сервером -->
     <script language="JavaScript">
+        function showError(message) {
+            $("#error").text(message);
+        }
+
+        function errorText(jqXHR, fallback) {
+            var payload = jqXHR.responseJSON;
+            if (payload && payload["error"]) {
+                return payload["error"];
+            }
+            return fallback;
+        }
+
         function loadMessages() {
            $.get(
             "/messages?after_timestamp=0",
             (data) => {
+                showError("");
                 $("#chat_window").empty();
                 var messages = data["messages"];
                 for (var i in messages) {
@@ -33,15 +46,22 @@
                     $("#chat_window").append(div);
                 }
             }
-           );
+           ).fail((jqXHR) => {
+                showError(errorText(jqXHR, "Не удалось загрузить сообщения"));
+           });
         }
 
         function sendMessage() {
             var name = $("#name").val(); // Кладем текст из поля "name" в переменную
             var text = $("#text").val();
-            $.get("/sendMessage", { "name" : name, "text" : text});
-
-            $("#text").val("");
+            $.get("/sendMessage", { "name" : name, "text" : text})
+                .done(() => {
+                    showError("");
+                    $("#text").val("");
+                })
+                .fail((jqXHR) => {
+                    showError(errorText(jqXHR, "Не удалось отправить сообщение"));
+                });
         }
 
         // При загрузке страницы
@@ -65,6 +85,7 @@
 <b>Ваше Имя:</b>
 <input id="name" type="text" placeholder="Ваше имя"/>
 
+<div id="error" style="color: red"></div>
 <div id="chat_window"></div>
 
 <br/>
