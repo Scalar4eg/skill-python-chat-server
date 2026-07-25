@@ -1,3 +1,4 @@
+import os
 import uuid
 from datetime import datetime
 import json
@@ -12,7 +13,10 @@ def index_page():
     return "Hello, welcome to Skillbox Chat v1"
 
 
-db_file = "./data/db.json"
+db_file = os.environ.get("CHAT_DB_FILE", "./data/db.json")
+if not os.path.exists(db_file):
+    with open(db_file, "w") as new_db:
+        json.dump({"messages": []}, new_db)
 json_db = open(db_file, "rb")
 data = json.load(json_db)
 db = data["messages"]
@@ -90,4 +94,5 @@ def get_messages():
 
 # https://docs.python.org/3/
 
-app.run(host="0.0.0.0", port=80)
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=80)
