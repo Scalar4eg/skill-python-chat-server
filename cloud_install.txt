@@ -10,15 +10,19 @@
     Create!
 
 5. Создать раздел в Cloud Storage (New Bucket), например skill_chat_code
-В main.py указать
-    app.run(host="0.0.0.0", port=80)
 
 Загрузить код в Cloud Storage
 
 6. Настроить
     Зайти по SSH
-    sudo su
-    apt-get install python3-pip
-    python3 -m pip install flask
+    sudo apt-get install python3-pip python3-venv
     gsutil cp -r gs://skill_chat_code/* ./
-    python3 main.py
+    python3 -m venv venv
+    ./venv/bin/pip install -r requirements.txt
+
+7. Запустить (от обычного пользователя, не root)
+    ./venv/bin/gunicorn --bind 127.0.0.1:8000 main:app
+
+    Наружу порт 80 отдаёт reverse proxy (nginx) с TLS.
+    Встроенный сервер Flask (python3 main.py) - только для локальной разработки,
+    в продакшене его использовать нельзя.

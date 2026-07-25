@@ -27,8 +27,11 @@
                     time = (new Date(time * 1000)).toString();
                     console.log(name, text, time);
 
-                    var html = "<div> [<b> " + name + " </b>]: " + text + " <i>" + time + "</i> </div>";
-                    var div = $(html); // div = визуальный элемент с сообщением
+                    // Текст вставляется через .text(), чтобы разметка из сообщения не исполнялась
+                    var div = $("<div></div>");
+                    div.append("[", $("<b></b>").text(" " + name + " "), "]: ");
+                    div.append(document.createTextNode(text + " "));
+                    div.append($("<i></i>").text(time));
 
                     $("#chat_window").append(div);
                 }
@@ -39,7 +42,7 @@
         function sendMessage() {
             var name = $("#name").val(); // Кладем текст из поля "name" в переменную
             var text = $("#text").val();
-            $.get("/sendMessage", { "name" : name, "text" : text});
+            $.post("/sendMessage", { "name" : name, "text" : text});
 
             $("#text").val("");
         }
